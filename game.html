@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mice Clicker Pro</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #020606; --panel: #0d1718; --gold: #f3ba2f;
+      --text: #cfd6d6; --muted: #7d8b8b; --stroke: 1px solid rgba(243, 186, 47, 0.2);
+      --bronze: #cd7f32; --silver: #c0c0c0; --diamond: #b9f2ff; --legend: #ff4d4d;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: white; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+    .top { display: flex; justify-content: space-between; padding: 10px 20px; align-items: center; z-index: 10; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 18px; color: var(--gold); }
+    .page { flex-grow: 1; display: none; flex-direction: column; align-items: center; padding: 15px; overflow-y: auto; padding-bottom: 120px; }
+    .page.active { display: flex; }
+
+    /* Stats & Balance */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-bottom: 20px; }
+    .stat-card { background: var(--panel); border: var(--stroke); border-radius: 12px; padding: 8px; text-align: center; }
+    .stat-card small { display: block; color: var(--muted); font-size: 10px; margin-bottom: 4px; }
+    .stat-card div { font-size: 12px; font-weight: bold; color: var(--gold); }
+
+    .balance-container { text-align: center; margin: 10px 0; width: 100%; }
+    .balance { font-size: 40px; font-weight: 900; display: flex; justify-content: center; align-items: center; gap: 10px; }
+
+    /* Progress Bar */
+    .progress-container { width: 80%; background: rgba(255,255,255,0.1); height: 8px; border-radius: 10px; margin: 10px auto; overflow: hidden; border: 1px solid rgba(243, 186, 47, 0.2); }
+    .progress-bar { height: 100%; background: var(--gold); width: 0%; transition: width 0.3s; }
+
+    .league-link { font-size: 14px; color: var(--gold); cursor: pointer; text-decoration: underline; margin-bottom: 5px; }
+
+    /* Clicker */
+    .circle-outer { width: 260px; height: 260px; border-radius: 50%; position: relative; display: flex; justify-content: center; align-items: center; background: radial-gradient(circle, rgba(243, 186, 47, 0.15) 0%, transparent 70%); margin: 10px 0; }
+    .circle-inner { width: 220px; height: 220px; background: #111; border-radius: 50%; border: 6px solid #1a1a1a; display: flex; justify-content: center; align-items: center; cursor: pointer; transition: transform 0.05s; }
+    .circle-inner:active { transform: scale(0.95); }
+    .main-mouse { font-size: 100px; }
+
+    /* Cards */
+    .card { width: 100%; background: var(--panel); border: var(--stroke); padding: 15px; border-radius: 16px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .league-card { flex-direction: column; align-items: flex-start; gap: 5px; border-left: 4px solid var(--muted); }
+    .btn-action { background: var(--gold); color: black; border: none; padding: 10px 18px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+    .btn-action:disabled { background: var(--muted); opacity: 0.5; cursor: not-allowed; }
+    .promo-input { background: #000; border: 1px solid var(--gold); color: white; padding: 10px; border-radius: 10px; width: 65%; }
+
+    /* Friends Leaderboard Styling */
+    .friends-list { width: 100%; margin-top: 10px; }
+    .friend-item { display: flex; align-items: center; background: var(--panel); border: var(--stroke); padding: 12px; border-radius: 12px; margin-bottom: 8px; gap: 12px; }
+    .friend-rank { font-weight: bold; color: var(--gold); width: 20px; }
+    .friend-avatar { width: 35px; height: 35px; background: #1a2a2b; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .friend-info { flex-grow: 1; }
+    .friend-info p { font-size: 14px; font-weight: bold; }
+    .friend-info small { color: var(--muted); font-size: 12px; }
+    .friend-score { font-weight: bold; color: var(--gold); font-size: 14px; }
+
+    /* Nav */
+    .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(13, 23, 24, 0.98); display: flex; justify-content: space-around; padding: 12px 0 25px 0; border-top: var(--stroke); z-index: 1000; }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .nav-btn.active { color: var(--gold); }
+
+    .plus-one { position: absolute; color: white; font-weight: bold; font-size: 32px; animation: floatUp 0.8s forwards; pointer-events: none; z-index: 999; }
+    @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-150px); } }
+  </style>
+</head>
+<body>
+
+  <div class="top">
+    <div class="brand"><i class="fas fa-mouse"></i> <span>Mice Clicker</span></div>
+    <div id="user-name" style="font-size: 14px; color: var(--muted);">Player</div>
+  </div>
+
+  <div id="mining" class="page active">
+    <div class="stats-grid">
+        <div class="stat-card"><small>Earn per tap</small><div>+1</div></div>
+        <div class="stat-card"><small>Mode</small><div style="color: #00ff00;">Unlimited</div></div>
+        <div class="stat-card"><small>Status</small><div>Active</div></div>
+    </div>
+    <div class="balance-container">
+      <div class="league-link" onclick="nav('leagues', document.getElementById('nav-leagues'))">View All Leagues ></div>
+      <div id="league-name-main" style="font-weight: bold; font-size: 18px;">🥉 Bronze</div>
+      <div class="balance"><i class="fas fa-coins" style="color:var(--gold)"></i> <span id="score">0</span></div>
+      <div class="progress-container"><div id="progress-bar" class="progress-bar"></div></div>
+    </div>
+    <div class="circle-outer" id="main-btn">
+      <div class="circle-inner"><span class="main-mouse">🐭</span></div>
+    </div>
+    <div class="energy-header" style="margin-top:20px;">
+        <span><i class="fas fa-infinity"></i> Unlimited Taps <i class="fas fa-rocket"></i></span>
+    </div>
+  </div>
+
+  <div id="leagues" class="page">
+    <h2 style="margin-bottom:20px;">Game Leagues</h2>
+    <div class="card league-card" style="border-color: var(--bronze);">
+        <div style="color: var(--bronze); font-weight: bold;">🥉 Bronze (Starter)</div>
+        <small>0 - 100,000 Mice</small>
+    </div>
+    <div class="card league-card" style="border-color: var(--silver);">
+        <div style="color: var(--silver); font-weight: bold;">🥈 Silver (Active)</div>
+        <small>100,000 - 300,000 Mice</small>
+    </div>
+    <div class="card league-card" style="border-color: var(--gold);">
+        <div style="color: var(--gold); font-weight: bold;">🥇 Gold (Pro)</div>
+        <small>300,000 - 500,000 Mice</small>
+    </div>
+    <div class="card league-card" style="border-color: var(--diamond);">
+        <div style="color: var(--diamond); font-weight: bold;">💎 Diamond (Top)</div>
+        <small>500,000 - 1,500,000 Mice</small>
+    </div>
+    <div class="card league-card" style="border-color: var(--legend);">
+        <div style="color: var(--legend); font-weight: bold;">👑 Legend (Elite)</div>
+        <small>1,500,000 - 100,000,000 Mice</small>
+    </div>
+  </div>
+
+  <div id="friends" class="page">
+    <h2 style="margin-bottom:20px;">Invite Friends</h2>
+    <div class="card">
+      <div><p>Invite a friend</p><small style="color:var(--gold)">+1,000 Mice per referral</small></div>
+      <button class="btn-action" onclick="inviteFriend()">Invite</button>
+    </div>
+
+    <h3 style="align-self: flex-start; margin: 10px 0; font-size: 16px; color: var(--gold);">Friends Ranking</h3>
+    <div class="friends-list">
+      <div class="friend-item">
+        <div class="friend-rank">1</div>
+        <div class="friend-avatar">🐭</div>
+        <div class="friend-info"><p>Alex</p><small>Legend League</small></div>
+        <div class="friend-score">2,450,000</div>
+      </div>
+      <div class="friend-item">
+        <div class="friend-rank">2</div>
+        <div class="friend-avatar">🐱</div>
+        <div class="friend-info"><p>Sarah</p><small>Diamond League</small></div>
+        <div class="friend-score">890,000</div>
+      </div>
+      <div class="friend-item">
+        <div class="friend-rank">3</div>
+        <div class="friend-avatar">🐹</div>
+        <div class="friend-info"><p>Mike</p><small>Gold League</small></div>
+        <div class="friend-score">420,500</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tasks" class="page">
+    <h2 style="margin-bottom:20px;">Tasks</h2>
+
+    <div class="card" style="flex-direction: column; align-items: flex-start; gap: 10px;">
+      <p style="font-weight: bold; color: var(--gold);">Enter Promo Code</p>
+      <div style="display: flex; width: 100%; gap: 10px;">
+        <input type="text" id="promo_input" class="promo-input" placeholder="Enter code here...">
+        <button class="btn-action" style="flex-grow: 1;" onclick="checkPromo()">Apply</button>
+      </div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <i class="fab fa-telegram" style="font-size:24px;color:#0088cc"></i>
+          <div><p>Join Telegram Group</p><small style="color:var(--gold)">+10,000 Mice</small></div>
+        </div>
+        <button class="btn-action" id="tg_btn" onclick="completeSocialTask('https://t.me/micegroup', 'tg_task', 10000)">Claim</button>
+    </div>
+
+    <div class="card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <i class="fab fa-instagram" style="font-size:24px;color:#e1306c"></i>
+          <div><p>Follow Instagram</p><small style="color:var(--gold)">+15,000 Mice</small></div>
+        </div>
+        <button class="btn-action" id="insta_btn" onclick="completeSocialTask('https://www.instagram.com/mice_bot?igsh=ZGtuYzJpdW91cHBt', 'insta_task', 15000)">Claim</button>
+    </div>
+
+    <div class="card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <i class="fas fa-calendar-check" style="font-size:24px;color:var(--gold)"></i>
+          <div><p>Daily Reward</p><small style="color:var(--gold)">1,000 Mice / 24h</small></div>
+        </div>
+        <button class="btn-action" id="daily_btn" onclick="claimDaily()">Collect</button>
+    </div>
+  </div>
+
+  <div id="wallet" class="page">
+    <h2>Wallet</h2>
+    <div class="card" style="margin-top:20px;flex-direction:column;align-items:start;gap:15px">
+      <p>Connect your TON wallet for airdrops.</p>
+      <button class="btn-action" style="width:100%">Connect Wallet</button>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="nav-btn active" onclick="nav('mining', this)"><i class="fas fa-hammer"></i><span>Mining</span></div>
+    <div id="nav-leagues" class="nav-btn" onclick="nav('leagues', this)"><i class="fas fa-trophy"></i><span>Leagues</span></div>
+    <div class="nav-btn" onclick="nav('friends', this)"><i class="fas fa-users"></i><span>Friends</span></div>
+    <div class="nav-btn" onclick="nav('tasks', this)"><i class="fas fa-tasks"></i><span>Tasks</span></div>
+    <div class="nav-btn" onclick="nav('wallet', this)"><i class="fas fa-wallet"></i><span>Wallet</span></div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    let score = parseInt(localStorage.getItem('mice_score')) || 0;
+    let usedPromos = JSON.parse(localStorage.getItem('used_promos') || "[]");
+    let completedTasks = JSON.parse(localStorage.getItem('completed_tasks') || "[]");
+
+    const promos = { "KHUSANOV": 100000, "KHJUMABOYEV": 300000, "KHMAMAJANOV": 250000, "KHNAZARQOSIMOV": 50000, "KHNORBOYEV": 300000, "PALMER": 10000, "HAZARD": 10000, "MICECOIN": 100000, "COINMICE": 100000 };
+
+    function getLeagueData() {
+      if (score >= 1500000) return { name: "👑 Legend", color: "var(--legend)", min: 1500000, max: 100000000 };
+      if (score >= 500000) return { name: "💎 Diamond", color: "var(--diamond)", min: 500000, max: 1500000 };
+      if (score >= 300000) return { name: "🥇 Gold", color: "var(--gold)", min: 300000, max: 500000 };
+      if (score >= 100000) return { name: "🥈 Silver", color: "var(--silver)", min: 100000, max: 300000 };
+      return { name: "🥉 Bronze", color: "var(--bronze)", min: 0, max: 100000 };
+    }
+
+    function updateUI() {
+      document.getElementById('score').innerText = score.toLocaleString();
+      const league = getLeagueData();
+      const nameEl = document.getElementById('league-name-main');
+      nameEl.innerText = league.name;
+      nameEl.style.color = league.color;
+
+      let progress = ((score - league.min) / (league.max - league.min)) * 100;
+      document.getElementById('progress-bar').style.width = Math.min(progress, 100) + "%";
+      document.getElementById('progress-bar').style.backgroundColor = league.color;
+
+      if(completedTasks.includes('tg_task')) document.getElementById('tg_btn').disabled = true;
+      if(completedTasks.includes('insta_task')) document.getElementById('insta_btn').disabled = true;
+    }
+
+    function handleTap(e) {
+      score += 1;
+      updateUI();
+      saveData();
+      const x = e.touches ? e.touches[0].clientX : e.clientX;
+      const y = e.touches ? e.touches[0].clientY : e.clientY;
+      createPlusOne(x, y);
+      if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+    }
+
+    const mainBtn = document.getElementById('main-btn');
+    mainBtn.addEventListener('touchstart', (e) => { e.preventDefault(); handleTap(e); });
+    mainBtn.addEventListener('mousedown', handleTap);
+
+    function createPlusOne(x, y) {
+      const p = document.createElement('div');
+      p.innerText = '+1'; p.className = 'plus-one';
+      p.style.left = x + 'px'; p.style.top = (y - 40) + 'px';
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 800);
+    }
+
+    function checkPromo() {
+      const val = document.getElementById('promo_input').value.trim().toUpperCase();
+      if (usedPromos.includes(val)) { tg.showAlert("Code already used!"); return; }
+      if (promos[val]) {
+        score += promos[val];
+        usedPromos.push(val);
+        localStorage.setItem('used_promos', JSON.stringify(usedPromos));
+        saveData(); updateUI();
+        document.getElementById('promo_input').value = "";
+        tg.showAlert("Success!");
+      } else { tg.showAlert("Invalid Code!"); }
+    }
+
+    function completeSocialTask(url, taskId, reward) {
+      if (completedTasks.includes(taskId)) return;
+      tg.openLink(url);
+      setTimeout(() => {
+        score += reward;
+        completedTasks.push(taskId);
+        localStorage.setItem('completed_tasks', JSON.stringify(completedTasks));
+        saveData(); updateUI();
+        tg.showAlert(`Task completed! +${reward.toLocaleString()} Mice.`);
+      }, 3000);
+    }
+
+    function inviteFriend() {
+      const botUrl = "https://t.me/micecoin_bot";
+      const text = "Join Mice Clicker and earn coins together!";
+      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(botUrl)}&text=${encodeURIComponent(text)}`);
+    }
+
+    function claimDaily() {
+      const lastClaim = localStorage.getItem('last_daily_claim');
+      const now = Date.now();
+
+      if (lastClaim && (now - parseInt(lastClaim) < 86400000)) {
+        const diff = 86400000 - (now - parseInt(lastClaim));
+        const hours = Math.floor(diff / 3600000);
+        const minutes = Math.floor((diff % 3600000) / 60000);
+        tg.showAlert(`Claim again in ${hours}h ${minutes}m.`);
+        return;
+      }
+
+      score += 1000;
+      localStorage.setItem('last_daily_claim', now.toString());
+      saveData();
+      updateUI();
+      tg.showAlert("Daily reward claimed! +1,000 Mice.");
+    }
+
+    function nav(pageId, el) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function saveData() { localStorage.setItem('mice_score', score); }
+
+    if (tg.initDataUnsafe?.user) document.getElementById('user-name').innerText = tg.initDataUnsafe.user.first_name;
+    updateUI();
+  </script>
+</body>
+</html>
